@@ -35,7 +35,6 @@ async def get_current_user(
             token,
             key=settings.security.jwt_secret,
             algorithms=[settings.security.jwt_algorithm],
-            options={"verify_signature": False},
         )
         return TokenPayload(sub=UUID(payload["sub"]), role=Role(payload["role"]))
     except jwt.PyJWTError as e:
