@@ -22,12 +22,12 @@ def get_external_semaphore() -> asyncio.Semaphore:
 async def call_external_verification_service(
     submission_data: dict[str, Any],
 ) -> dict[str, Any]:
-    """Асинхронный вызов внешнего сервиса проверки (code-coordinator).
+    """Асинхронный вызов внешнего сервиса проверки
 
     Реализует:
-    1. Ограничение конкурентности через asyncio.Semaphore
-    2. Ограничение по таймауту через asyncio.wait_for
-    3. Проброс корреляционного идентификатора X-Request-ID
+    - Ограничение конкурентности через asyncio.Semaphore
+    - Ограничение по таймауту через asyncio.wait_for
+    - Проброс корреляционного идентификатора X-Request-ID
     """
     settings = get_settings()
     semaphore = get_external_semaphore()
@@ -57,7 +57,7 @@ async def call_external_verification_service(
 async def _execute_external_request(
     submission_data: dict[str, Any], request_id: str
 ) -> dict[str, Any]:
-    """Имитация асинхронного сетевого вызова внешнего сервиса."""
+    """Имитация асинхронного сетевого вызова внешнего сервиса"""
     await asyncio.sleep(0.05)  # Небольшая задержка сетевого взаимодействия
     return {
         "status": "PROCESSING",

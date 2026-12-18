@@ -1,12 +1,17 @@
+import asyncio
 import uuid
+from pathlib import Path
 
 import jwt
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from src.core.config import get_settings
+from src.infrastructure.db import Base
 from src.web.app import create_app
-from src.web.dependencies import get_store
+from src.web.dependencies import get_session_factory
 from src.web.routers import (
     assignments_router,
     courses_router,
@@ -15,17 +20,38 @@ from src.web.routers import (
 )
 
 
+async def _create_schema(db_url: str) -> None:
+    engine = create_async_engine(db_url, poolclass=NullPool)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    await engine.dispose()
+
+
 @pytest.fixture
 def settings():
     return get_settings()
 
 
 @pytest.fixture
-def app(settings):
-    return create_app(
+def app(settings, tmp_path: Path):
+    db_file = tmp_path / "test_course_service.db"
+    db_url = f"sqlite+aiosqlite:///{db_file.as_posix()}"
+    asyncio.run(_create_schema(db_url))
+
+    engine = create_async_engine(db_url, poolclass=NullPool)
+    session_factory = async_sessionmaker(
+        bind=engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+    )
+
+    fastapi_app = create_app(
         settings,
         (service_router, courses_router, assignments_router, submissions_router),
     )
+    fastapi_app.dependency_overrides[get_session_factory] = lambda: session_factory
+    yield fastapi_app
+    asyncio.run(engine.dispose())
 
 
 @pytest.fixture
@@ -34,7 +60,7 @@ def app_client(app):
 
 
 def make_token(role: str, sub: str | None = None) -> str:
-    """Генерация JWT-токена с заданной ролью."""
+    """Генерация JWT-токена с заданной ролью"""
     settings = get_settings()
     payload = {
         "sub": sub or str(uuid.uuid4()),
@@ -60,11 +86,3 @@ def teacher_headers():
 @pytest.fixture
 def student_headers():
     return {"Authorization": f"Bearer {make_token('Student')}"}
-
-
-@pytest.fixture(autouse=True)
-def clean_storage():
-    """Очистка in-memory хранилища перед каждым тестом."""
-    get_store().clear()
-    yield
-    get_store().clear()

@@ -16,7 +16,7 @@ class AppSettings(BaseSettings):
 
 
 class ExternalServiceSettings(BaseSettings):
-    """Настройки внешнего сервиса (таймаут и ограничение конкурентности)."""
+    """Настройки внешнего сервиса"""
 
     url: str = "http://127.0.0.1:8889"
     timeout: float = 3.0
@@ -24,10 +24,17 @@ class ExternalServiceSettings(BaseSettings):
 
 
 class SecuritySettings(BaseSettings):
-    """Настройки безопасности и JWT."""
+    """Настройки безопасности и JWT"""
 
     jwt_secret: str = "supersecretkey-with-at-least-32-bytes-length-for-hmac-sha256"
     jwt_algorithm: str = "HS256"
+
+
+class DatabaseSettings(BaseSettings):
+    """Настройки подключения к базе данных"""
+
+    url: str = "sqlite+aiosqlite:///./course_service.db"
+    echo: bool = False
 
 
 @final
@@ -35,6 +42,7 @@ class Settings(BaseSettings):
     app: AppSettings = AppSettings()
     external: ExternalServiceSettings = ExternalServiceSettings()
     security: SecuritySettings = SecuritySettings()
+    db: DatabaseSettings = DatabaseSettings()
 
     model_config = SettingsConfigDict(
         extra="allow",

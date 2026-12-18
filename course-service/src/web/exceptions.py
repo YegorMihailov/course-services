@@ -5,6 +5,7 @@ from starlette.requests import Request
 
 from src.domain.exceptions import (
     BusinessRuleError,
+    ConflictError,
     DomainError,
     ForbiddenError,
     NotFoundError,
@@ -15,6 +16,7 @@ _DOMAIN_STATUS_MAP: dict[type[DomainError], int] = {
     NotFoundError: 404,
     BusinessRuleError: 400,
     ForbiddenError: 403,
+    ConflictError: 409,
 }
 
 

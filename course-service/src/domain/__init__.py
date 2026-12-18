@@ -12,6 +12,7 @@ from src.domain.entities import (
 )
 from src.domain.exceptions import (
     BusinessRuleError,
+    ConflictError,
     DomainError,
     ForbiddenError,
     NotFoundError,
@@ -20,6 +21,7 @@ from src.domain.exceptions import (
 __all__ = [
     "AssignmentEntity",
     "BusinessRuleError",
+    "ConflictError",
     "CourseEntity",
     "CourseStatus",
     "DomainError",

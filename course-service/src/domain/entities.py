@@ -8,7 +8,7 @@ from src.domain.exceptions import BusinessRuleError
 
 
 def utc_now() -> datetime:
-    """Возвращает текущее время в UTC с таймзоной."""
+    """Возвращает текущее время в UTC с таймзоной"""
     return datetime.now(timezone.utc)
 
 
@@ -50,6 +50,7 @@ class CourseEntity:
     id: UUID = field(default_factory=uuid4)
     created_at: datetime = field(default_factory=utc_now)
     updated_at: datetime = field(default_factory=utc_now)
+    version: int = 1
 
     def apply_updates(
         self,
@@ -82,6 +83,7 @@ class AssignmentEntity:
     id: UUID = field(default_factory=uuid4)
     created_at: datetime = field(default_factory=utc_now)
     updated_at: datetime = field(default_factory=utc_now)
+    version: int = 1
 
     def __post_init__(self) -> None:
         self._validate_dates(self.date_start, self.date_end)
@@ -132,6 +134,7 @@ class SubmissionEntity:
     status: SubmissionStatus = SubmissionStatus.SUBMITTED
     artifacts_url: Optional[str] = None
     review_id: Optional[UUID] = None
+    version: int = 1
 
     def mark_processing(self) -> None:
         self.status = SubmissionStatus.PROCESSING
@@ -156,6 +159,7 @@ class ReviewEntity:
     id: UUID = field(default_factory=uuid4)
     created_at: datetime = field(default_factory=utc_now)
     updated_at: datetime = field(default_factory=utc_now)
+    version: int = 1
 
     def apply_updates(
         self,
@@ -178,7 +182,7 @@ class ReviewEntity:
 
 @dataclass
 class OutboxMessage:
-    """Сообщение паттерна Transactional Outbox."""
+    """Сообщение паттерна Transactional Outbox"""
 
     event_type: str
     payload: dict[str, Any]

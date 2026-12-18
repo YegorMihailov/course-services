@@ -16,6 +16,10 @@ loggers:
   src:
     level: DEBUG
     handlers: [console]
+  sqlalchemy.engine:
+    level: WARNING
+    handlers: [console]
+    propagate: false
 
 root:
   level: INFO

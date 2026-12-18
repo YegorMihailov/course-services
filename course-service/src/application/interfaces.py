@@ -13,33 +13,33 @@ from src.domain.entities import (
 
 
 class CourseRepository(ABC):
-    """Абстрактный репозиторий курсов."""
+    """Абстрактный репозиторий курсов"""
 
     @abstractmethod
     async def list(
         self, limit: int = 10, offset: int = 0
     ) -> Tuple[List[CourseEntity], int]:
-        """Возвращает срез курсов и общее количество."""
+        """Возвращает срез курсов и общее количество"""
 
     @abstractmethod
     async def get(self, course_id: UUID) -> Optional[CourseEntity]:
-        """Возвращает курс по идентификатору."""
+        """Возвращает курс по идентификатору"""
 
     @abstractmethod
     async def create(self, course: CourseEntity) -> CourseEntity:
-        """Сохраняет новый курс."""
+        """Сохраняет новый курс"""
 
     @abstractmethod
     async def update(self, course: CourseEntity) -> Optional[CourseEntity]:
-        """Обновляет существующий курс."""
+        """Обновляет существующий курс"""
 
     @abstractmethod
     async def delete(self, course_id: UUID) -> bool:
-        """Удаляет курс по идентификатору."""
+        """Удаляет курс по идентификатору"""
 
 
 class AssignmentRepository(ABC):
-    """Абстрактный репозиторий заданий."""
+    """Абстрактный репозиторий заданий"""
 
     @abstractmethod
     async def list(
@@ -48,91 +48,91 @@ class AssignmentRepository(ABC):
         offset: int = 0,
         course_id: Optional[UUID] = None,
     ) -> List[AssignmentEntity]:
-        """Возвращает список заданий с опциональным фильтром по курсу."""
+        """Возвращает список заданий с опциональным фильтром по курсу"""
 
     @abstractmethod
     async def get(self, assignment_id: UUID) -> Optional[AssignmentEntity]:
-        """Возвращает задание по идентификатору."""
+        """Возвращает задание по идентификатору"""
 
     @abstractmethod
     async def create(self, assignment: AssignmentEntity) -> AssignmentEntity:
-        """Сохраняет новое задание."""
+        """Сохраняет новое задание"""
 
     @abstractmethod
     async def update(self, assignment: AssignmentEntity) -> Optional[AssignmentEntity]:
-        """Обновляет существующее задание."""
+        """Обновляет существующее задание"""
 
     @abstractmethod
     async def delete(self, assignment_id: UUID) -> bool:
-        """Удаляет задание по идентификатору."""
+        """Удаляет задание по идентификатору"""
 
 
 class SubmissionRepository(ABC):
-    """Абстрактный репозиторий сдач решений."""
+    """Абстрактный репозиторий сдач решений"""
 
     @abstractmethod
     async def create(self, submission: SubmissionEntity) -> SubmissionEntity:
-        """Сохраняет новую сдачу."""
+        """Сохраняет новую сдачу"""
 
     @abstractmethod
     async def get(self, submission_id: UUID) -> Optional[SubmissionEntity]:
-        """Возвращает сдачу по идентификатору."""
+        """Возвращает сдачу по идентификатору"""
 
     @abstractmethod
     async def update(self, submission: SubmissionEntity) -> Optional[SubmissionEntity]:
-        """Обновляет существующую сдачу."""
+        """Обновляет существующую сдачу"""
 
 
 class ReviewRepository(ABC):
-    """Абстрактный репозиторий рецензий."""
+    """Абстрактный репозиторий рецензий"""
 
     @abstractmethod
     async def get_by_submission(self, submission_id: UUID) -> Optional[ReviewEntity]:
-        """Возвращает рецензию для сдачи."""
+        """Возвращает рецензию для сдачи"""
 
     @abstractmethod
     async def create(
         self, submission_id: UUID, review: ReviewEntity
     ) -> ReviewEntity:
-        """Сохраняет рецензию и связывает её со сдачей."""
+        """Сохраняет рецензию и связывает её со сдачей"""
 
     @abstractmethod
     async def update(
         self, submission_id: UUID, review: ReviewEntity
     ) -> Optional[ReviewEntity]:
-        """Обновляет существующую рецензию для сдачи."""
+        """Обновляет существующую рецензию для сдачи"""
 
 
 class IdempotencyRepository(ABC):
-    """Абстрактный репозиторий ключей идемпотентности."""
+    """Абстрактный репозиторий ключей идемпотентности"""
 
     @abstractmethod
     async def get(self, key: str) -> Optional[Any]:
-        """Возвращает сохранённый результат по ключу идемпотентности."""
+        """Возвращает сохранённый результат по ключу идемпотентности"""
 
     @abstractmethod
     async def save(self, key: str, value: Any) -> None:
-        """Сохраняет результат по ключу идемпотентности."""
+        """Сохраняет результат по ключу идемпотентности"""
 
 
 class OutboxRepository(ABC):
-    """Абстрактный репозиторий сообщений Transactional Outbox."""
+    """Абстрактный репозиторий сообщений Transactional Outbox"""
 
     @abstractmethod
     async def add(self, message: OutboxMessage) -> OutboxMessage:
-        """Добавляет событие в таблицу outbox в рамках текущей транзакции."""
+        """Добавляет событие в таблицу outbox в рамках текущей транзакции"""
 
     @abstractmethod
     async def list_pending(self, limit: int = 100) -> List[OutboxMessage]:
-        """Возвращает необработанные сообщения outbox."""
+        """Возвращает необработанные сообщения outbox"""
 
     @abstractmethod
     async def update(self, message: OutboxMessage) -> None:
-        """Обновляет состояние сообщения outbox."""
+        """Обновляет состояние сообщения outbox"""
 
 
 class UnitOfWork(ABC):
-    """Паттерн Unit of Work (Facade) — единая граница транзакции."""
+    """Паттерн Unit of Work — единая граница транзакции"""
 
     courses: CourseRepository
     assignments: AssignmentRepository
@@ -143,7 +143,7 @@ class UnitOfWork(ABC):
 
     @abstractmethod
     async def __aenter__(self) -> "UnitOfWork":
-        """Открывает границу транзакции."""
+        """Открывает границу транзакции"""
 
     @abstractmethod
     async def __aexit__(
@@ -152,21 +152,21 @@ class UnitOfWork(ABC):
         exc_val: Optional[BaseException],
         exc_tb: Optional[TracebackType],
     ) -> None:
-        """Закрывает транзакцию (откат при исключении)."""
+        """Закрывает транзакцию"""
 
     @abstractmethod
     async def commit(self) -> None:
-        """Фиксирует изменения транзакции."""
+        """Фиксирует изменения транзакции"""
 
     @abstractmethod
     async def rollback(self) -> None:
-        """Откатывает изменения транзакции."""
+        """Откатывает изменения транзакции"""
 
 
 class VerificationGateway(Protocol):
-    """Порт (Protocol) для взаимодействия с внешним сервисом проверки."""
+    """Порт для взаимодействия с внешним сервисом проверки"""
 
     async def verify_submission(
         self, submission_id: UUID, repository_url: str
     ) -> dict[str, Any]:
-        """Отправляет решение во внешний сервис проверки."""
+        """Отправляет решение во внешний сервис проверки"""

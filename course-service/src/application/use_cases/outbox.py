@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 
 
 class ProcessOutboxUseCase:
-    """Обработчик сообщений Transactional Outbox."""
+    """Обработчик сообщений Transactional Outbox"""
 
     def __init__(
         self,
@@ -19,7 +19,7 @@ class ProcessOutboxUseCase:
         self._verification_gateway = verification_gateway
 
     async def execute(self, limit: int = 100) -> int:
-        """Отправляет накопленные события outbox и обновляет их статус."""
+        """Отправляет накопленные события outbox и обновляет их статус"""
         async with self._uow:
             pending = await self._uow.outbox.list_pending(limit=limit)
 

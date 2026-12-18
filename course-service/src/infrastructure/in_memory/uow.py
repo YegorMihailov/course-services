@@ -14,7 +14,7 @@ from src.infrastructure.in_memory.state import InMemoryState, InMemoryStore
 
 
 class InMemoryUnitOfWork(UnitOfWork):
-    """In-memory реализация Unit of Work с поддержкой отката транзакции."""
+    """In-memory реализация Unit of Work с поддержкой отката транзакции"""
 
     def __init__(self, store: InMemoryStore) -> None:
         self._store = store

@@ -1,3 +1,4 @@
+import functools
 from enum import Enum
 from typing import Callable, TypeVar
 from uuid import UUID
@@ -6,6 +7,7 @@ import jwt
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from src.application.interfaces import UnitOfWork, VerificationGateway
 from src.application.use_cases import (
@@ -15,12 +17,12 @@ from src.application.use_cases import (
 from src.core.config import get_settings
 from src.infrastructure import (
     ExternalVerificationAdapter,
-    InMemoryStore,
-    InMemoryUnitOfWork,
+    SqlAlchemyUnitOfWork,
+    build_engine,
+    build_session_factory,
 )
 
 security = HTTPBearer(auto_error=False)
-_default_store = InMemoryStore()
 TUseCase = TypeVar("TUseCase")
 
 
@@ -59,7 +61,7 @@ async def get_current_user(
 
 
 def require_roles(*allowed_roles: Role):
-    """Фабрика зависимостей для проверки ролей."""
+    """Фабрика зависимостей для проверки ролей"""
 
     def role_checker(user: TokenPayload = Depends(get_current_user)) -> TokenPayload:
         if user.role not in allowed_roles:
@@ -71,25 +73,33 @@ def require_roles(*allowed_roles: Role):
     return role_checker
 
 
-def get_store() -> InMemoryStore:
-    """Возвращает хранилище по умолчанию (переопределяется в тестах через DI)."""
-    return _default_store
+@functools.lru_cache
+def get_db_engine() -> AsyncEngine:
+    """Создаёт и кэширует асинхронный движок базы данных"""
+    return build_engine(get_settings())
 
 
-def get_uow(store: InMemoryStore = Depends(get_store)) -> UnitOfWork:
-    """Фабрика Unit of Work (Facade)."""
-    return InMemoryUnitOfWork(store)
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    """Возвращает фабрику сессий SQLAlchemy"""
+    return build_session_factory(get_db_engine())
+
+
+def get_uow(
+    session_factory: async_sessionmaker[AsyncSession] = Depends(get_session_factory),
+) -> UnitOfWork:
+    """Фабрика Unit of Work"""
+    return SqlAlchemyUnitOfWork(session_factory)
 
 
 def get_verification_gateway() -> VerificationGateway:
-    """Фабрика адаптера внешнего сервиса проверки."""
+    """Фабрика адаптера внешнего сервиса проверки"""
     return ExternalVerificationAdapter()
 
 
 def use_case_factory(
     use_case_cls: Callable[[UnitOfWork], TUseCase],
 ) -> Callable[[UnitOfWork], TUseCase]:
-    """Фабрика (Factory Method) для внедрения Use Case через FastAPI Depends."""
+    """Фабрика для внедрения Use Case через FastAPI Depends"""
 
     def _build(uow: UnitOfWork = Depends(get_uow)) -> TUseCase:
         return use_case_cls(uow)
@@ -101,6 +111,6 @@ def get_create_submission_use_case(
     uow: UnitOfWork = Depends(get_uow),
     gateway: VerificationGateway = Depends(get_verification_gateway),
 ) -> CreateSubmissionUseCase:
-    """Фабрика CreateSubmissionUseCase с обработчиком Transactional Outbox."""
+    """Фабрика CreateSubmissionUseCase с обработчиком Transactional Outbox"""
     outbox_processor = ProcessOutboxUseCase(uow=uow, verification_gateway=gateway)
     return CreateSubmissionUseCase(uow=uow, outbox_processor=outbox_processor)

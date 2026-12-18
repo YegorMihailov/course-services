@@ -1,5 +1,5 @@
 class DomainError(Exception):
-    """Базовое исключение доменного слоя."""
+    """Базовое исключение доменного слоя"""
 
     def __init__(self, message: str, code: str | None = None) -> None:
         super().__init__(message)
@@ -8,12 +8,16 @@ class DomainError(Exception):
 
 
 class NotFoundError(DomainError):
-    """Запрашиваемая сущность не найдена."""
+    """Запрашиваемая сущность не найдена"""
 
 
 class BusinessRuleError(DomainError):
-    """Нарушение бизнес-правила или инварианта домена."""
+    """Нарушение бизнес-правила или инварианта домена"""
 
 
 class ForbiddenError(DomainError):
-    """Недостаточно прав для выполнения операции."""
+    """Недостаточно прав для выполнения операции"""
+
+
+class ConflictError(DomainError):
+    """Конфликт версий или состояния ресурса"""

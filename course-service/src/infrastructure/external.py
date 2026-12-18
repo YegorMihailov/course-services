@@ -5,7 +5,7 @@ from src.core.external import call_external_verification_service
 
 
 class ExternalVerificationAdapter:
-    """Адаптер (Adapter) внешнего сервиса проверки (code-coordinator)."""
+    """Адаптер внешнего сервиса проверки"""
 
     async def verify_submission(
         self, submission_id: UUID, repository_url: str

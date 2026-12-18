@@ -3,6 +3,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from src.web.dependencies import get_db_engine
+
 logger = logging.getLogger(__name__)
 
 
@@ -17,4 +19,5 @@ async def lifespan_service_router(app: FastAPI):
 async def lifespan_app(app: FastAPI):
     logger.debug("Lifespan (app) startup")
     yield
+    await get_db_engine().dispose()
     logger.debug("Lifespan (app) shutdown")

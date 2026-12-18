@@ -15,7 +15,7 @@ from src.domain.entities import (
 
 @dataclass
 class InMemoryState:
-    """Снимок состояния in-memory хранилища для изоляции транзакции."""
+    """Снимок состояния in-memory хранилища для изоляции транзакции"""
 
     courses: dict[UUID, CourseEntity] = field(default_factory=dict)
     assignments: dict[UUID, AssignmentEntity] = field(default_factory=dict)
@@ -30,7 +30,7 @@ class InMemoryState:
 
 
 class InMemoryStore:
-    """In-memory хранилище с примитивом синхронизации (asyncio.Lock)."""
+    """In-memory хранилище с примитивом синхронизации"""
 
     def __init__(self) -> None:
         self.state = InMemoryState()

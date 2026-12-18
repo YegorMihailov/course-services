@@ -28,7 +28,7 @@ from src.infrastructure import InMemoryStore, InMemoryUnitOfWork
 
 
 class FakeVerificationGateway:
-    """Изолированная заглушка VerificationGateway (Protocol) для unit-тестов."""
+    """Изолированная заглушка VerificationGateway для unit-тестов"""
 
     def __init__(self, status: str = "PROCESSING", should_raise: bool = False) -> None:
         self.status = status
