@@ -5,8 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.core.config import get_settings
-from src.core.storage import storage
 from src.web.app import create_app
+from src.web.dependencies import get_store
 from src.web.routers import (
     assignments_router,
     courses_router,
@@ -65,10 +65,6 @@ def student_headers():
 @pytest.fixture(autouse=True)
 def clean_storage():
     """Очистка in-memory хранилища перед каждым тестом."""
-    storage._courses.clear()
-    storage._assignments.clear()
-    storage._submissions.clear()
-    storage._reviews.clear()
-    storage._submission_reviews.clear()
-    storage._idempotency.clear()
+    get_store().clear()
     yield
+    get_store().clear()

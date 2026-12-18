@@ -1,12 +1,27 @@
-import logging
 from typing import Union
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header
 
-from src.core.external import call_external_verification_service
-from src.core.storage import storage
-from src.web.dependencies import Role, TokenPayload, get_current_user, require_roles
+from src.application.use_cases import (
+    CreateReviewCommand,
+    CreateSubmissionCommand,
+    CreateSubmissionReviewUseCase,
+    CreateSubmissionUseCase,
+    GetSubmissionArtifactsUseCase,
+    GetSubmissionReviewUseCase,
+    GetSubmissionUseCase,
+    UpdateReviewCommand,
+    UpdateSubmissionReviewUseCase,
+)
+from src.web.dependencies import (
+    Role,
+    TokenPayload,
+    get_create_submission_use_case,
+    get_current_user,
+    require_roles,
+    use_case_factory,
+)
 from src.web.schemas import (
     ErrorResponse,
     Review,
@@ -16,8 +31,6 @@ from src.web.schemas import (
     SubmissionArtifacts,
     SubmissionCreate,
 )
-
-logger = logging.getLogger(__name__)
 
 submissions_router = APIRouter(prefix="/api/v1/submissions", tags=["Submissions"])
 
@@ -38,21 +51,16 @@ async def create_submission(
     body: SubmissionCreate,
     idempotency_key: UUID = Header(..., alias="Idempotency-Key"),
     user: TokenPayload = Depends(require_roles(Role.STUDENT)),
+    use_case: CreateSubmissionUseCase = Depends(get_create_submission_use_case),
 ) -> Union[Submission, ErrorResponse]:
-    assignment = await storage.get_assignment(body.assignment_id)
-    if assignment is None:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Assignment {body.assignment_id} does not exist",
+    submission = await use_case.execute(
+        CreateSubmissionCommand(
+            assignment_id=body.assignment_id,
+            repository_url=str(body.repository_url),
+            idempotency_key=idempotency_key,
         )
-
-    submission = await storage.create_submission(body, idempotency_key=idempotency_key)
-
-    await call_external_verification_service(
-        {"id": str(submission.id), "repository_url": str(body.repository_url)}
     )
-
-    return submission
+    return Submission.model_validate(submission)
 
 
 @submissions_router.get(
@@ -67,11 +75,10 @@ async def create_submission(
 async def get_submission(
     id: UUID,
     user: TokenPayload = Depends(get_current_user),
+    use_case: GetSubmissionUseCase = Depends(use_case_factory(GetSubmissionUseCase)),
 ) -> Union[Submission, ErrorResponse]:
-    submission = await storage.get_submission(id)
-    if submission is None:
-        raise HTTPException(status_code=404, detail=f"Submission {id} not found")
-    return submission
+    submission = await use_case.execute(id)
+    return Submission.model_validate(submission)
 
 
 @submissions_router.get(
@@ -86,11 +93,12 @@ async def get_submission(
 async def get_submission_artifacts(
     id: UUID,
     user: TokenPayload = Depends(get_current_user),
+    use_case: GetSubmissionArtifactsUseCase = Depends(
+        use_case_factory(GetSubmissionArtifactsUseCase)
+    ),
 ) -> Union[SubmissionArtifacts, ErrorResponse]:
-    artifacts = await storage.get_submission_artifacts(id)
-    if artifacts is None:
-        raise HTTPException(status_code=404, detail=f"Submission {id} not found")
-    return artifacts
+    artifacts_url = await use_case.execute(id)
+    return SubmissionArtifacts.model_validate({"artifacts_url": artifacts_url})
 
 
 @submissions_router.get(
@@ -105,14 +113,12 @@ async def get_submission_artifacts(
 async def get_submission_review(
     id: UUID,
     user: TokenPayload = Depends(get_current_user),
+    use_case: GetSubmissionReviewUseCase = Depends(
+        use_case_factory(GetSubmissionReviewUseCase)
+    ),
 ) -> Union[Review, ErrorResponse]:
-    review = await storage.get_submission_review(id)
-    if review is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Review for submission {id} not found",
-        )
-    return review
+    review = await use_case.execute(id)
+    return Review.model_validate(review)
 
 
 @submissions_router.post(
@@ -132,15 +138,20 @@ async def create_submission_review(
     id: UUID,
     body: ReviewCreate,
     user: TokenPayload = Depends(require_roles(Role.TEACHER)),
+    use_case: CreateSubmissionReviewUseCase = Depends(
+        use_case_factory(CreateSubmissionReviewUseCase)
+    ),
 ) -> Union[Review, ErrorResponse]:
-    submission = await storage.get_submission(id)
-    if submission is None:
-        raise HTTPException(status_code=404, detail=f"Submission {id} not found")
-
-    review = await storage.create_submission_review(id, body)
-    if review is None:
-        raise HTTPException(status_code=404, detail=f"Submission {id} not found")
-    return review
+    review = await use_case.execute(
+        CreateReviewCommand(
+            submission_id=id,
+            type=body.type,
+            feedback=body.feedback,
+            rank=body.rank,
+            status=body.status,
+        )
+    )
+    return Review.model_validate(review)
 
 
 @submissions_router.patch(
@@ -159,11 +170,17 @@ async def update_submission_review(
     id: UUID,
     body: ReviewUpdate,
     user: TokenPayload = Depends(require_roles(Role.TEACHER)),
+    use_case: UpdateSubmissionReviewUseCase = Depends(
+        use_case_factory(UpdateSubmissionReviewUseCase)
+    ),
 ) -> Union[Review, ErrorResponse]:
-    review = await storage.update_submission_review(id, body)
-    if review is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Review for submission {id} not found",
+    review = await use_case.execute(
+        UpdateReviewCommand(
+            submission_id=id,
+            type=body.type,
+            feedback=body.feedback,
+            rank=body.rank,
+            status=body.status,
         )
-    return review
+    )
+    return Review.model_validate(review)

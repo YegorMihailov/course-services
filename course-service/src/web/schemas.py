@@ -1,5 +1,4 @@
 from datetime import date
-from enum import Enum
 from typing import List, Optional
 from uuid import UUID
 
@@ -9,6 +8,13 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+)
+
+from src.domain.entities import (
+    CourseStatus,
+    ReviewStatus,
+    ReviewType,
+    SubmissionStatus,
 )
 
 
@@ -22,31 +28,6 @@ class BaseSchemaModel(BaseModel):
 
 class ServiceInfo(BaseSchemaModel):
     healthy: bool = True
-
-
-# Enums
-
-class CourseStatus(str, Enum):
-    ACTIVE = "ACTIVE"
-    CLOSED = "CLOSED"
-    DRAFT = "DRAFT"
-
-
-class SubmissionStatus(str, Enum):
-    SUBMITTED = "SUBMITTED"
-    PROCESSING = "PROCESSING"
-    COMPLETED = "COMPLETED"
-    FAILED = "FAILED"
-
-
-class ReviewType(str, Enum):
-    AUTO = "auto"
-    MANUAL = "manual"
-
-
-class ReviewStatus(str, Enum):
-    PASSED = "PASSED"
-    FAILED = "FAILED"
 
 
 # Courses

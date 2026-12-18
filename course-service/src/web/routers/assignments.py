@@ -1,19 +1,31 @@
-import logging
 from typing import List, Optional, Union
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Response
 
-from src.core.storage import storage
-from src.web.dependencies import Role, TokenPayload, get_current_user, require_roles
+from src.application.use_cases import (
+    CreateAssignmentCommand,
+    CreateAssignmentUseCase,
+    DeleteAssignmentUseCase,
+    GetAssignmentUseCase,
+    ListAssignmentsQuery,
+    ListAssignmentsUseCase,
+    UpdateAssignmentCommand,
+    UpdateAssignmentUseCase,
+)
+from src.web.dependencies import (
+    Role,
+    TokenPayload,
+    get_current_user,
+    require_roles,
+    use_case_factory,
+)
 from src.web.schemas import (
     Assignment,
     AssignmentCreate,
     AssignmentUpdate,
     ErrorResponse,
 )
-
-logger = logging.getLogger(__name__)
 
 assignments_router = APIRouter(prefix="/api/v1/assignments", tags=["Assignments"])
 
@@ -29,11 +41,14 @@ async def get_assignments(
     offset: int = Query(default=0, ge=0),
     course_id: Optional[UUID] = None,
     user: TokenPayload = Depends(get_current_user),
+    use_case: ListAssignmentsUseCase = Depends(
+        use_case_factory(ListAssignmentsUseCase)
+    ),
 ) -> Union[List[Assignment], ErrorResponse]:
-    assignments = await storage.list_assignments(
-        limit=limit or 10, offset=offset or 0, course_id=course_id
+    assignments = await use_case.execute(
+        ListAssignmentsQuery(limit=limit, offset=offset, course_id=course_id)
     )
-    return assignments
+    return [Assignment.model_validate(a) for a in assignments]
 
 
 @assignments_router.post(
@@ -52,16 +67,23 @@ async def create_assignment(
     body: AssignmentCreate,
     idempotency_key: UUID = Header(..., alias="Idempotency-Key"),
     user: TokenPayload = Depends(require_roles(Role.ADMIN, Role.TEACHER)),
+    use_case: CreateAssignmentUseCase = Depends(
+        use_case_factory(CreateAssignmentUseCase)
+    ),
 ) -> Union[Assignment, ErrorResponse]:
-    course = await storage.get_course(body.course_id)
-    if course is None:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Course {body.course_id} does not exist",
+    assignment = await use_case.execute(
+        CreateAssignmentCommand(
+            title=body.title,
+            description=body.description,
+            course_id=body.course_id,
+            attempts_limit=body.attempts_limit,
+            date_start=body.date_start,
+            date_end=body.date_end,
+            materials_url=str(body.materials_url),
+            idempotency_key=idempotency_key,
         )
-
-    assignment = await storage.create_assignment(body, idempotency_key=idempotency_key)
-    return assignment
+    )
+    return Assignment.model_validate(assignment)
 
 
 @assignments_router.get(
@@ -76,11 +98,10 @@ async def create_assignment(
 async def get_assignment(
     id: UUID,
     user: TokenPayload = Depends(get_current_user),
+    use_case: GetAssignmentUseCase = Depends(use_case_factory(GetAssignmentUseCase)),
 ) -> Union[Assignment, ErrorResponse]:
-    assignment = await storage.get_assignment(id)
-    if assignment is None:
-        raise HTTPException(status_code=404, detail=f"Assignment {id} not found")
-    return assignment
+    assignment = await use_case.execute(id)
+    return Assignment.model_validate(assignment)
 
 
 @assignments_router.patch(
@@ -99,19 +120,25 @@ async def update_assignment(
     id: UUID,
     body: AssignmentUpdate,
     user: TokenPayload = Depends(require_roles(Role.ADMIN, Role.TEACHER)),
+    use_case: UpdateAssignmentUseCase = Depends(
+        use_case_factory(UpdateAssignmentUseCase)
+    ),
 ) -> Union[Assignment, ErrorResponse]:
-    if body.course_id is not None:
-        course = await storage.get_course(body.course_id)
-        if course is None:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Course {body.course_id} does not exist",
-            )
-
-    assignment = await storage.update_assignment(id, body)
-    if assignment is None:
-        raise HTTPException(status_code=404, detail=f"Assignment {id} not found")
-    return assignment
+    assignment = await use_case.execute(
+        UpdateAssignmentCommand(
+            assignment_id=id,
+            title=body.title,
+            description=body.description,
+            course_id=body.course_id,
+            attempts_limit=body.attempts_limit,
+            date_start=body.date_start,
+            date_end=body.date_end,
+            materials_url=(
+                str(body.materials_url) if body.materials_url is not None else None
+            ),
+        )
+    )
+    return Assignment.model_validate(assignment)
 
 
 @assignments_router.delete(
@@ -128,8 +155,9 @@ async def update_assignment(
 async def delete_assignment(
     id: UUID,
     user: TokenPayload = Depends(require_roles(Role.ADMIN, Role.TEACHER)),
+    use_case: DeleteAssignmentUseCase = Depends(
+        use_case_factory(DeleteAssignmentUseCase)
+    ),
 ) -> Response:
-    deleted = await storage.delete_assignment(id)
-    if not deleted:
-        raise HTTPException(status_code=404, detail=f"Assignment {id} not found")
+    await use_case.execute(id)
     return Response(status_code=200)

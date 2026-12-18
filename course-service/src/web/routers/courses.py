@@ -1,11 +1,25 @@
-import logging
 from typing import Union
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Response
 
-from src.core.storage import storage
-from src.web.dependencies import Role, TokenPayload, get_current_user, require_roles
+from src.application.use_cases import (
+    CreateCourseCommand,
+    CreateCourseUseCase,
+    DeleteCourseUseCase,
+    GetCourseUseCase,
+    ListCoursesQuery,
+    ListCoursesUseCase,
+    UpdateCourseCommand,
+    UpdateCourseUseCase,
+)
+from src.web.dependencies import (
+    Role,
+    TokenPayload,
+    get_current_user,
+    require_roles,
+    use_case_factory,
+)
 from src.web.schemas import (
     Course,
     CourseCreate,
@@ -14,8 +28,6 @@ from src.web.schemas import (
     ErrorResponse,
     Pagination,
 )
-
-logger = logging.getLogger(__name__)
 
 courses_router = APIRouter(prefix="/api/v1/courses", tags=["Courses"])
 
@@ -30,11 +42,14 @@ async def get_courses(
     limit: int = Query(default=10, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     user: TokenPayload = Depends(get_current_user),
+    use_case: ListCoursesUseCase = Depends(use_case_factory(ListCoursesUseCase)),
 ) -> Union[CourseList, ErrorResponse]:
-    courses, total = await storage.list_courses(limit=limit or 10, offset=offset or 0)
+    courses, total = await use_case.execute(
+        ListCoursesQuery(limit=limit, offset=offset)
+    )
     return CourseList(
-        data=courses,
-        pagination=Pagination(offset=offset or 0, limit=limit or 10, total=total),
+        data=[Course.model_validate(c) for c in courses],
+        pagination=Pagination(offset=offset, limit=limit, total=total),
     )
 
 
@@ -54,9 +69,18 @@ async def create_course(
     body: CourseCreate,
     idempotency_key: UUID = Header(..., alias="Idempotency-Key"),
     user: TokenPayload = Depends(require_roles(Role.ADMIN)),
+    use_case: CreateCourseUseCase = Depends(use_case_factory(CreateCourseUseCase)),
 ) -> Union[Course, ErrorResponse]:
-    course = await storage.create_course(body, idempotency_key=idempotency_key)
-    return course
+    course = await use_case.execute(
+        CreateCourseCommand(
+            title=body.title,
+            description=body.description,
+            teacher_id=body.teacher_id,
+            status=body.status,
+            idempotency_key=idempotency_key,
+        )
+    )
+    return Course.model_validate(course)
 
 
 @courses_router.get(
@@ -71,11 +95,10 @@ async def create_course(
 async def get_course(
     id: UUID,
     user: TokenPayload = Depends(get_current_user),
+    use_case: GetCourseUseCase = Depends(use_case_factory(GetCourseUseCase)),
 ) -> Union[Course, ErrorResponse]:
-    course = await storage.get_course(id)
-    if course is None:
-        raise HTTPException(status_code=404, detail=f"Course {id} not found")
-    return course
+    course = await use_case.execute(id)
+    return Course.model_validate(course)
 
 
 @courses_router.patch(
@@ -94,11 +117,18 @@ async def update_course(
     id: UUID,
     body: CourseUpdate,
     user: TokenPayload = Depends(require_roles(Role.ADMIN, Role.TEACHER)),
+    use_case: UpdateCourseUseCase = Depends(use_case_factory(UpdateCourseUseCase)),
 ) -> Union[Course, ErrorResponse]:
-    course = await storage.update_course(id, body)
-    if course is None:
-        raise HTTPException(status_code=404, detail=f"Course {id} not found")
-    return course
+    course = await use_case.execute(
+        UpdateCourseCommand(
+            course_id=id,
+            title=body.title,
+            description=body.description,
+            teacher_id=body.teacher_id,
+            status=body.status,
+        )
+    )
+    return Course.model_validate(course)
 
 
 @courses_router.delete(
@@ -115,8 +145,7 @@ async def update_course(
 async def delete_course(
     id: UUID,
     user: TokenPayload = Depends(require_roles(Role.ADMIN)),
+    use_case: DeleteCourseUseCase = Depends(use_case_factory(DeleteCourseUseCase)),
 ) -> Response:
-    deleted = await storage.delete_course(id)
-    if not deleted:
-        raise HTTPException(status_code=404, detail=f"Course {id} not found")
+    await use_case.execute(id)
     return Response(status_code=200)

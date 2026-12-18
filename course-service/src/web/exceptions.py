@@ -3,10 +3,37 @@ from fastapi.exceptions import HTTPException, RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.requests import Request
 
+from src.domain.exceptions import (
+    BusinessRuleError,
+    DomainError,
+    ForbiddenError,
+    NotFoundError,
+)
 from src.web.middleware import request_id_ctx
+
+_DOMAIN_STATUS_MAP: dict[type[DomainError], int] = {
+    NotFoundError: 404,
+    BusinessRuleError: 400,
+    ForbiddenError: 403,
+}
 
 
 def register_exception_handlers(app: FastAPI) -> None:
+    @app.exception_handler(DomainError)
+    async def domain_exception_handler(request: Request, exc: DomainError):
+        status_code = _DOMAIN_STATUS_MAP.get(type(exc), 400)
+        return JSONResponse(
+            status_code=status_code,
+            media_type="application/problem+json",
+            content={
+                "code": exc.code,
+                "message": exc.message,
+                "status": status_code,
+                "path": request.url.path,
+                "request_id": request_id_ctx.get(),
+            },
+        )
+
     @app.exception_handler(HTTPException)
     async def http_exception_handler(request: Request, exc: HTTPException):
         return JSONResponse(
