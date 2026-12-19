@@ -1,3 +1,13 @@
+x-service-env: &service-env
+  env_file:
+    - ./course-service/.env
+  environment:
+    DB__URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-course_service}
+    REDIS__URL: redis://cache:6379/0
+    CELERY__BROKER_URL: redis://tasks_broker:6379/0
+    CELERY__RESULT_BACKEND: redis://tasks_broker:6379/1
+    CELERY__TASK_ALWAYS_EAGER: "false"
+
 services:
   db:
     image: postgres:17-alpine
@@ -17,9 +27,9 @@ services:
     networks:
       - backend
 
-  redis:
+  cache:
     image: redis:7-alpine
-    container_name: redis
+    container_name: cache
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -29,47 +39,55 @@ services:
     networks:
       - backend
 
-  course-service:
+  tasks_broker:
+    image: redis:7-alpine
+    container_name: tasks_broker
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - backend
+
+  migrations:
+    <<: *service-env
     image: course-service/mihailov:20261219
     build:
       context: ./course-service
       dockerfile: Dockerfile
-    container_name: course-service
-    restart: always
-    env_file:
-      - ./course-service/.env
-    environment:
-      DB__URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-course_service}
-      REDIS__URL: redis://redis:6379/0
-      CELERY__BROKER_URL: redis://redis:6379/0
-      CELERY__RESULT_BACKEND: redis://redis:6379/1
-      CELERY__TASK_ALWAYS_EAGER: "false"
-    entrypoint:
-      - /bin/sh
-      - -c
-      - alembic upgrade head && exec uvicorn src.main:app --host 0.0.0.0 --port 8000 --log-config log-config.yaml
-    ports:
-      - "8000:8000"
+    container_name: migrations
+    restart: "no"
+    entrypoint: ["alembic", "upgrade", "head"]
     depends_on:
       db:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     networks:
       - backend
 
-  celery-worker:
+  course-service:
+    <<: *service-env
     image: course-service/mihailov:20261219
-    container_name: celery-worker
+    container_name: course-service
+    restart: always
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+      cache:
+        condition: service_healthy
+      tasks_broker:
+        condition: service_healthy
+    networks:
+      - backend
+
+  tasks_worker:
+    <<: *service-env
+    image: course-service/mihailov:20261219
+    container_name: tasks_worker
     restart: unless-stopped
-    env_file:
-      - ./course-service/.env
-    environment:
-      DB__URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-course_service}
-      REDIS__URL: redis://redis:6379/0
-      CELERY__BROKER_URL: redis://redis:6379/0
-      CELERY__RESULT_BACKEND: redis://redis:6379/1
-      CELERY__TASK_ALWAYS_EAGER: "false"
     entrypoint:
       - celery
       - -A
@@ -79,11 +97,31 @@ services:
       - -Q
       - outbox,plagiarism,maintenance
     depends_on:
-      course-service:
-        condition: service_started
-      db:
+      migrations:
+        condition: service_completed_successfully
+      cache:
         condition: service_healthy
-      redis:
+      tasks_broker:
+        condition: service_healthy
+    networks:
+      - backend
+
+  tasks_scheduler:
+    <<: *service-env
+    image: course-service/mihailov:20261219
+    container_name: tasks_scheduler
+    restart: unless-stopped
+    entrypoint:
+      - celery
+      - -A
+      - src.infrastructure.tasks.celery_app:celery_app
+      - beat
+      - --loglevel=info
+      - --schedule=/tmp/celerybeat-schedule
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+      tasks_broker:
         condition: service_healthy
     networks:
       - backend
