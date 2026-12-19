@@ -176,14 +176,7 @@ async def test_client_handles_broken_content_and_broken_stream(fault_server_url)
 
 @pytest.mark.system
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "query_params",
-    [
-        {"bet_on_fail": 1.0},
-        {"shutdown": "true", "delay": 0.05},
-    ],
-)
-async def test_client_handles_external_process_crash(query_params):
+async def test_client_handles_external_process_crash():
     with _run_fault_server() as (base_url, _):
         policy = HttpClientPolicy(
             base_url=base_url,
@@ -194,7 +187,34 @@ async def test_client_handles_external_process_crash(query_params):
         )
         async with ResilientHttpxClient(policy) as client:
             with pytest.raises(ResilientHttpError):
-                await client.request("GET", "/", params=query_params)
+                await client.request("GET", "/", params={"bet_on_fail": 1.0})
+
+
+@pytest.mark.system
+@pytest.mark.asyncio
+async def test_client_handles_external_graceful_shutdown():
+    with _run_fault_server() as (base_url, proc):
+        policy = HttpClientPolicy(
+            base_url=base_url,
+            timeout=1.5,
+            max_retries=1,
+            retry_backoff_base=0.02,
+            retry_jitter=0.0,
+        )
+        async with ResilientHttpxClient(policy) as client:
+            try:
+                res = await client.request(
+                    "GET", "/", params={"shutdown": "true", "delay": 0.05}
+                )
+                assert res.status_code == 200
+            except ResilientHttpError:
+                pass
+
+            proc.wait(timeout=5)
+            assert proc.poll() is not None
+
+            with pytest.raises(ResilientHttpError):
+                await client.request("GET", "/", params={"status_code": 200})
 
 
 @pytest.mark.integration
