@@ -64,6 +64,38 @@ class DatabaseSettings(BaseSettings):
     echo: bool = False
 
 
+class RedisSettings(BaseSettings):
+    """Настройки подключения к Redis"""
+
+    url: str = "redis://127.0.0.1:6379/0"
+    socket_timeout: float = 1.0
+
+
+class CacheSettings(BaseSettings):
+    """Настройки кэширования Cache Aside"""
+
+    enabled: bool = True
+    course_ttl_seconds: int = 120
+    course_list_ttl_seconds: int = 60
+    assignment_ttl_seconds: int = 120
+
+
+class RateLimitSettings(BaseSettings):
+    """Настройки ограничения частоты запросов"""
+
+    enabled: bool = True
+    max_requests: int = 60
+    window_seconds: int = 60
+
+
+class CelerySettings(BaseSettings):
+    """Настройки брокера и выполнения задач Celery"""
+
+    broker_url: str = "memory://"
+    result_backend: str = "cache+memory://"
+    task_always_eager: bool = True
+
+
 @final
 class Settings(BaseSettings):
     app: AppSettings = AppSettings()
@@ -72,6 +104,10 @@ class Settings(BaseSettings):
     webhook: WebhookSettings = WebhookSettings()
     security: SecuritySettings = SecuritySettings()
     db: DatabaseSettings = DatabaseSettings()
+    redis: RedisSettings = RedisSettings()
+    cache: CacheSettings = CacheSettings()
+    rate_limit: RateLimitSettings = RateLimitSettings()
+    celery: CelerySettings = CelerySettings()
 
     model_config = SettingsConfigDict(
         extra="allow",

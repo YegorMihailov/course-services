@@ -10,9 +10,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import NullPool
 
 from src.core.config import get_settings
+from src.infrastructure.cache import InMemoryCacheAdapter, InMemoryRateLimiter
 from src.infrastructure.db import Base
 from src.web.app import create_app
-from src.web.dependencies import get_session_factory, get_verification_gateway
+from src.web.dependencies import (
+    get_cache_backend,
+    get_rate_limiter,
+    get_session_factory,
+    get_verification_gateway,
+)
 from src.web.routers import (
     assignments_router,
     courses_router,
@@ -66,7 +72,11 @@ def app(settings, tmp_path: Path):
             webhooks_router,
         ),
     )
+    cache = InMemoryCacheAdapter()
+    limiter = InMemoryRateLimiter()
     fastapi_app.dependency_overrides[get_session_factory] = lambda: session_factory
+    fastapi_app.dependency_overrides[get_cache_backend] = lambda: cache
+    fastapi_app.dependency_overrides[get_rate_limiter] = lambda: limiter
     fastapi_app.dependency_overrides[get_verification_gateway] = (
         lambda: _StubVerificationGateway()
     )

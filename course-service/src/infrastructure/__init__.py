@@ -1,3 +1,10 @@
+from src.infrastructure.cache import (
+    InMemoryCacheAdapter,
+    InMemoryRateLimiter,
+    NullCacheAdapter,
+    RedisCacheAdapter,
+    RedisRateLimiter,
+)
 from src.infrastructure.db import (
     SqlAlchemyUnitOfWork,
     build_engine,
@@ -26,8 +33,13 @@ __all__ = [
     "ExternalPlagiarismAdapter",
     "ExternalVerificationAdapter",
     "HttpClientPolicy",
+    "InMemoryCacheAdapter",
+    "InMemoryRateLimiter",
     "InMemoryStore",
     "InMemoryUnitOfWork",
+    "NullCacheAdapter",
+    "RedisCacheAdapter",
+    "RedisRateLimiter",
     "ResilientHttpError",
     "ResilientHttpxClient",
     "SqlAlchemyUnitOfWork",

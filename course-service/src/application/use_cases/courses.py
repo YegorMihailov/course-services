@@ -2,7 +2,17 @@ from dataclasses import dataclass
 from typing import List, Optional, Tuple
 from uuid import UUID
 
-from src.application.interfaces import UnitOfWork
+from src.application.interfaces import CacheBackend, UnitOfWork
+from src.application.use_cases.cache_helpers import (
+    course_cache_key,
+    course_list_cache_key,
+    deserialize_course,
+    deserialize_course_list,
+    get_course_list_version,
+    invalidate_course_cache,
+    serialize_course,
+    serialize_course_list,
+)
 from src.domain.entities import CourseEntity, CourseStatus
 from src.domain.exceptions import NotFoundError
 
@@ -32,31 +42,76 @@ class UpdateCourseCommand:
 
 
 class ListCoursesUseCase:
-    def __init__(self, uow: UnitOfWork) -> None:
+    def __init__(
+        self,
+        uow: UnitOfWork,
+        cache: Optional[CacheBackend] = None,
+        cache_ttl_seconds: int = 60,
+    ) -> None:
         self._uow = uow
+        self._cache = cache
+        self._cache_ttl_seconds = cache_ttl_seconds
 
     async def execute(self, query: ListCoursesQuery) -> Tuple[List[CourseEntity], int]:
+        version = await get_course_list_version(self._cache)
+        cache_key = course_list_cache_key(version, query.limit, query.offset)
+        if self._cache is not None:
+            cached = await self._cache.get(cache_key)
+            if cached is not None:
+                return deserialize_course_list(cached)
+
         async with self._uow:
-            return await self._uow.courses.list(
+            courses, total = await self._uow.courses.list(
                 limit=query.limit, offset=query.offset
             )
 
+        if self._cache is not None:
+            await self._cache.set(
+                cache_key,
+                serialize_course_list(courses, total),
+                self._cache_ttl_seconds,
+            )
+        return courses, total
+
 
 class GetCourseUseCase:
-    def __init__(self, uow: UnitOfWork) -> None:
+    def __init__(
+        self,
+        uow: UnitOfWork,
+        cache: Optional[CacheBackend] = None,
+        cache_ttl_seconds: int = 120,
+    ) -> None:
         self._uow = uow
+        self._cache = cache
+        self._cache_ttl_seconds = cache_ttl_seconds
 
     async def execute(self, course_id: UUID) -> CourseEntity:
+        cache_key = course_cache_key(course_id)
+        if self._cache is not None:
+            cached = await self._cache.get(cache_key)
+            if cached is not None:
+                return deserialize_course(cached)
+
         async with self._uow:
             course = await self._uow.courses.get(course_id)
             if course is None:
                 raise NotFoundError(f"Course {course_id} not found")
-            return course
+
+        if self._cache is not None:
+            await self._cache.set(
+                cache_key, serialize_course(course), self._cache_ttl_seconds
+            )
+        return course
 
 
 class CreateCourseUseCase:
-    def __init__(self, uow: UnitOfWork) -> None:
+    def __init__(
+        self,
+        uow: UnitOfWork,
+        cache: Optional[CacheBackend] = None,
+    ) -> None:
         self._uow = uow
+        self._cache = cache
 
     async def execute(self, cmd: CreateCourseCommand) -> CourseEntity:
         idem_key = f"course:{cmd.idempotency_key}"
@@ -74,12 +129,19 @@ class CreateCourseUseCase:
             created = await self._uow.courses.create(course)
             await self._uow.idempotency.save(idem_key, created)
             await self._uow.commit()
-            return created
+
+        await invalidate_course_cache(self._cache)
+        return created
 
 
 class UpdateCourseUseCase:
-    def __init__(self, uow: UnitOfWork) -> None:
+    def __init__(
+        self,
+        uow: UnitOfWork,
+        cache: Optional[CacheBackend] = None,
+    ) -> None:
         self._uow = uow
+        self._cache = cache
 
     async def execute(self, cmd: UpdateCourseCommand) -> CourseEntity:
         async with self._uow:
@@ -97,12 +159,19 @@ class UpdateCourseUseCase:
             if updated is None:
                 raise NotFoundError(f"Course {cmd.course_id} not found")
             await self._uow.commit()
-            return updated
+
+        await invalidate_course_cache(self._cache, cmd.course_id)
+        return updated
 
 
 class DeleteCourseUseCase:
-    def __init__(self, uow: UnitOfWork) -> None:
+    def __init__(
+        self,
+        uow: UnitOfWork,
+        cache: Optional[CacheBackend] = None,
+    ) -> None:
         self._uow = uow
+        self._cache = cache
 
     async def execute(self, course_id: UUID) -> None:
         async with self._uow:
@@ -110,3 +179,5 @@ class DeleteCourseUseCase:
             if not deleted:
                 raise NotFoundError(f"Course {course_id} not found")
             await self._uow.commit()
+
+        await invalidate_course_cache(self._cache, course_id)

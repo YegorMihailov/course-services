@@ -10,22 +10,36 @@ import jwt
 from fastapi import Depends, Header, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from src.application.interfaces import (
+    CacheBackend,
     PlagiarismGateway,
+    RateLimiter,
     UnitOfWork,
     VerificationGateway,
 )
 from src.application.use_cases import (
+    CreateCourseUseCase,
     CreateSubmissionUseCase,
+    DeleteAssignmentUseCase,
+    DeleteCourseUseCase,
+    GetAssignmentUseCase,
+    GetCourseUseCase,
+    ListCoursesUseCase,
     ProcessOutboxUseCase,
+    UpdateAssignmentUseCase,
+    UpdateCourseUseCase,
 )
 from src.core.config import get_settings
 from src.domain.exceptions import UnauthorizedError
 from src.infrastructure import (
     ExternalPlagiarismAdapter,
     ExternalVerificationAdapter,
+    NullCacheAdapter,
+    RedisCacheAdapter,
+    RedisRateLimiter,
     ResilientHttpxClient,
     SqlAlchemyUnitOfWork,
     build_engine,
@@ -145,6 +159,29 @@ def get_uow(
 
 
 @functools.lru_cache
+def get_redis_client() -> Redis:
+    """Создаёт и кэширует асинхронный клиент Redis"""
+    settings = get_settings().redis
+    return Redis.from_url(
+        settings.url,
+        socket_connect_timeout=settings.socket_timeout,
+        socket_timeout=settings.socket_timeout,
+    )
+
+
+def get_cache_backend() -> CacheBackend:
+    """Фабрика адаптера кэша Cache Aside"""
+    if not get_settings().cache.enabled:
+        return NullCacheAdapter()
+    return RedisCacheAdapter(get_redis_client())
+
+
+def get_rate_limiter() -> RateLimiter:
+    """Фабрика ограничителя частоты запросов"""
+    return RedisRateLimiter(get_redis_client())
+
+
+@functools.lru_cache
 def get_verification_http_client() -> ResilientHttpxClient:
     """Создаёт и кэширует HTTP-клиент для сервиса проверки"""
     return build_verification_http_client(get_settings().external)
@@ -175,6 +212,82 @@ def use_case_factory(
         return use_case_cls(uow)
 
     return _build
+
+
+def get_list_courses_use_case(
+    uow: UnitOfWork = Depends(get_uow),
+    cache: CacheBackend = Depends(get_cache_backend),
+) -> ListCoursesUseCase:
+    """Фабрика ListCoursesUseCase с поддержкой Cache Aside"""
+    return ListCoursesUseCase(
+        uow=uow,
+        cache=cache,
+        cache_ttl_seconds=get_settings().cache.course_list_ttl_seconds,
+    )
+
+
+def get_course_use_case(
+    uow: UnitOfWork = Depends(get_uow),
+    cache: CacheBackend = Depends(get_cache_backend),
+) -> GetCourseUseCase:
+    """Фабрика GetCourseUseCase с поддержкой Cache Aside"""
+    return GetCourseUseCase(
+        uow=uow,
+        cache=cache,
+        cache_ttl_seconds=get_settings().cache.course_ttl_seconds,
+    )
+
+
+def get_create_course_use_case(
+    uow: UnitOfWork = Depends(get_uow),
+    cache: CacheBackend = Depends(get_cache_backend),
+) -> CreateCourseUseCase:
+    """Фабрика CreateCourseUseCase с инвалидацией кэша"""
+    return CreateCourseUseCase(uow=uow, cache=cache)
+
+
+def get_update_course_use_case(
+    uow: UnitOfWork = Depends(get_uow),
+    cache: CacheBackend = Depends(get_cache_backend),
+) -> UpdateCourseUseCase:
+    """Фабрика UpdateCourseUseCase с инвалидацией кэша"""
+    return UpdateCourseUseCase(uow=uow, cache=cache)
+
+
+def get_delete_course_use_case(
+    uow: UnitOfWork = Depends(get_uow),
+    cache: CacheBackend = Depends(get_cache_backend),
+) -> DeleteCourseUseCase:
+    """Фабрика DeleteCourseUseCase с инвалидацией кэша"""
+    return DeleteCourseUseCase(uow=uow, cache=cache)
+
+
+def get_assignment_use_case(
+    uow: UnitOfWork = Depends(get_uow),
+    cache: CacheBackend = Depends(get_cache_backend),
+) -> GetAssignmentUseCase:
+    """Фабрика GetAssignmentUseCase с поддержкой Cache Aside"""
+    return GetAssignmentUseCase(
+        uow=uow,
+        cache=cache,
+        cache_ttl_seconds=get_settings().cache.assignment_ttl_seconds,
+    )
+
+
+def get_update_assignment_use_case(
+    uow: UnitOfWork = Depends(get_uow),
+    cache: CacheBackend = Depends(get_cache_backend),
+) -> UpdateAssignmentUseCase:
+    """Фабрика UpdateAssignmentUseCase с инвалидацией кэша"""
+    return UpdateAssignmentUseCase(uow=uow, cache=cache)
+
+
+def get_delete_assignment_use_case(
+    uow: UnitOfWork = Depends(get_uow),
+    cache: CacheBackend = Depends(get_cache_backend),
+) -> DeleteAssignmentUseCase:
+    """Фабрика DeleteAssignmentUseCase с инвалидацией кэша"""
+    return DeleteAssignmentUseCase(uow=uow, cache=cache)
 
 
 def get_create_submission_use_case(

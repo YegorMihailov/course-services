@@ -1,6 +1,7 @@
 import asyncio
 import copy
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -23,6 +24,7 @@ class InMemoryState:
     reviews: dict[UUID, ReviewEntity] = field(default_factory=dict)
     submission_reviews: dict[UUID, UUID] = field(default_factory=dict)
     idempotency: dict[str, Any] = field(default_factory=dict)
+    idempotency_created_at: dict[str, datetime] = field(default_factory=dict)
     outbox: dict[UUID, OutboxMessage] = field(default_factory=dict)
 
     def clone(self) -> "InMemoryState":

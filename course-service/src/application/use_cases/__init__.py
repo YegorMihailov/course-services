@@ -18,7 +18,15 @@ from src.application.use_cases.courses import (
     UpdateCourseCommand,
     UpdateCourseUseCase,
 )
-from src.application.use_cases.outbox import ProcessOutboxUseCase
+from src.application.use_cases.maintenance import (
+    CleanupMaintenanceUseCase,
+    CleanupResult,
+)
+from src.application.use_cases.outbox import (
+    ProcessOutboxUseCase,
+    RetryFailedOutboxUseCase,
+)
+from src.application.use_cases.plagiarism import CheckSubmissionPlagiarismUseCase
 from src.application.use_cases.reviews import (
     CreateReviewCommand,
     CreateSubmissionReviewUseCase,
@@ -39,6 +47,9 @@ from src.application.use_cases.webhooks import (
 )
 
 __all__ = [
+    "CheckSubmissionPlagiarismUseCase",
+    "CleanupMaintenanceUseCase",
+    "CleanupResult",
     "CreateAssignmentCommand",
     "CreateAssignmentUseCase",
     "CreateCourseCommand",
@@ -61,6 +72,7 @@ __all__ = [
     "ListCoursesQuery",
     "ListCoursesUseCase",
     "ProcessOutboxUseCase",
+    "RetryFailedOutboxUseCase",
     "UpdateAssignmentCommand",
     "UpdateAssignmentUseCase",
     "UpdateCourseCommand",

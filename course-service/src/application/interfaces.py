@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from datetime import datetime
 from types import TracebackType
 from typing import Any, List, Optional, Protocol, Tuple
 from uuid import UUID
@@ -114,6 +115,10 @@ class IdempotencyRepository(ABC):
     async def save(self, key: str, value: Any) -> None:
         """Сохраняет результат по ключу идемпотентности"""
 
+    @abstractmethod
+    async def delete_older_than(self, cutoff: datetime) -> int:
+        """Удаляет устаревшие ключи идемпотентности"""
+
 
 class OutboxRepository(ABC):
     """Абстрактный репозиторий сообщений Transactional Outbox"""
@@ -127,8 +132,16 @@ class OutboxRepository(ABC):
         """Возвращает необработанные сообщения outbox"""
 
     @abstractmethod
+    async def list_failed(self, limit: int = 100) -> List[OutboxMessage]:
+        """Возвращает сообщения outbox со статусом FAILED"""
+
+    @abstractmethod
     async def update(self, message: OutboxMessage) -> None:
         """Обновляет состояние сообщения outbox"""
+
+    @abstractmethod
+    async def delete_processed_older_than(self, cutoff: datetime) -> int:
+        """Удаляет старые обработанные сообщения outbox"""
 
 
 class UnitOfWork(ABC):
@@ -179,3 +192,32 @@ class PlagiarismGateway(Protocol):
         self, submission_id: UUID, repository_url: str
     ) -> dict[str, Any]:
         """Отправляет решение на проверку заимствований"""
+
+
+class CacheBackend(ABC):
+    """Абстрактный адаптер кэша для паттерна Cache Aside"""
+
+    @abstractmethod
+    async def get(self, key: str) -> Optional[str]:
+        """Возвращает значение из кэша по ключу"""
+
+    @abstractmethod
+    async def set(self, key: str, value: str, ttl_seconds: int) -> None:
+        """Сохраняет значение в кэше с заданным TTL"""
+
+    @abstractmethod
+    async def delete(self, *keys: str) -> None:
+        """Удаляет указанные ключи из кэша"""
+
+    @abstractmethod
+    async def incr(self, key: str) -> int:
+        """Увеличивает числовой счётчик в кэше и возвращает новое значение"""
+
+
+class RateLimiter(Protocol):
+    """Порт ограничителя частоты запросов"""
+
+    async def check_rate_limit(
+        self, key: str, limit: int, window_seconds: int
+    ) -> tuple[bool, int]:
+        """Проверяет лимит запросов и возвращает флаг доступа и Retry-After"""

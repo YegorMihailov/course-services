@@ -22,12 +22,14 @@ class ProcessOutboxUseCase:
         """Отправляет накопленные события outbox и обновляет их статус"""
         async with self._uow:
             pending = await self._uow.outbox.list_pending(limit=limit)
+        return await self._process_batch(pending)
 
-        if not pending:
+    async def _process_batch(self, messages: list[OutboxMessage]) -> int:
+        if not messages:
             return 0
 
         processed_count = 0
-        for message in pending:
+        for message in messages:
             await self._dispatch_message(message)
             processed_count += 1
         return processed_count
@@ -69,3 +71,13 @@ class ProcessOutboxUseCase:
                 message.mark_failed(str(exc))
                 await self._uow.outbox.update(message)
                 await self._uow.commit()
+
+
+class RetryFailedOutboxUseCase(ProcessOutboxUseCase):
+    """Фоновая задача повторной отправки сбойных сообщений outbox"""
+
+    async def execute(self, limit: int = 100) -> int:
+        """Повторно обрабатывает сообщения outbox со статусом FAILED"""
+        async with self._uow:
+            failed = await self._uow.outbox.list_failed(limit=limit)
+        return await self._process_batch(failed)

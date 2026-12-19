@@ -3,7 +3,12 @@ from datetime import date
 from typing import List, Optional
 from uuid import UUID
 
-from src.application.interfaces import UnitOfWork
+from src.application.interfaces import CacheBackend, UnitOfWork
+from src.application.use_cases.cache_helpers import (
+    assignment_cache_key,
+    deserialize_assignment,
+    serialize_assignment,
+)
 from src.domain.entities import AssignmentEntity
 from src.domain.exceptions import BusinessRuleError, NotFoundError
 
@@ -53,15 +58,35 @@ class ListAssignmentsUseCase:
 
 
 class GetAssignmentUseCase:
-    def __init__(self, uow: UnitOfWork) -> None:
+    def __init__(
+        self,
+        uow: UnitOfWork,
+        cache: Optional[CacheBackend] = None,
+        cache_ttl_seconds: int = 120,
+    ) -> None:
         self._uow = uow
+        self._cache = cache
+        self._cache_ttl_seconds = cache_ttl_seconds
 
     async def execute(self, assignment_id: UUID) -> AssignmentEntity:
+        cache_key = assignment_cache_key(assignment_id)
+        if self._cache is not None:
+            cached = await self._cache.get(cache_key)
+            if cached is not None:
+                return deserialize_assignment(cached)
+
         async with self._uow:
             assignment = await self._uow.assignments.get(assignment_id)
             if assignment is None:
                 raise NotFoundError(f"Assignment {assignment_id} not found")
-            return assignment
+
+        if self._cache is not None:
+            await self._cache.set(
+                cache_key,
+                serialize_assignment(assignment),
+                self._cache_ttl_seconds,
+            )
+        return assignment
 
 
 class CreateAssignmentUseCase:
@@ -95,8 +120,13 @@ class CreateAssignmentUseCase:
 
 
 class UpdateAssignmentUseCase:
-    def __init__(self, uow: UnitOfWork) -> None:
+    def __init__(
+        self,
+        uow: UnitOfWork,
+        cache: Optional[CacheBackend] = None,
+    ) -> None:
         self._uow = uow
+        self._cache = cache
 
     async def execute(self, cmd: UpdateAssignmentCommand) -> AssignmentEntity:
         async with self._uow:
@@ -122,12 +152,20 @@ class UpdateAssignmentUseCase:
             if updated is None:
                 raise NotFoundError(f"Assignment {cmd.assignment_id} not found")
             await self._uow.commit()
-            return updated
+
+        if self._cache is not None:
+            await self._cache.delete(assignment_cache_key(cmd.assignment_id))
+        return updated
 
 
 class DeleteAssignmentUseCase:
-    def __init__(self, uow: UnitOfWork) -> None:
+    def __init__(
+        self,
+        uow: UnitOfWork,
+        cache: Optional[CacheBackend] = None,
+    ) -> None:
         self._uow = uow
+        self._cache = cache
 
     async def execute(self, assignment_id: UUID) -> None:
         async with self._uow:
@@ -135,3 +173,6 @@ class DeleteAssignmentUseCase:
             if not deleted:
                 raise NotFoundError(f"Assignment {assignment_id} not found")
             await self._uow.commit()
+
+        if self._cache is not None:
+            await self._cache.delete(assignment_cache_key(assignment_id))

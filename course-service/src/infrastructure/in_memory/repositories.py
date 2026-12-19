@@ -1,4 +1,5 @@
 import copy
+from datetime import datetime
 from typing import Any, List, Optional, Tuple
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from src.domain.entities import (
     OutboxStatus,
     ReviewEntity,
     SubmissionEntity,
+    utc_now,
 )
 from src.infrastructure.in_memory.state import InMemoryState
 
@@ -151,6 +153,18 @@ class InMemoryIdempotencyRepository(IdempotencyRepository):
 
     async def save(self, key: str, value: Any) -> None:
         self._state.idempotency[key] = copy.deepcopy(value)
+        self._state.idempotency_created_at[key] = utc_now()
+
+    async def delete_older_than(self, cutoff: datetime) -> int:
+        expired_keys = [
+            key
+            for key, created_at in self._state.idempotency_created_at.items()
+            if created_at < cutoff
+        ]
+        for key in expired_keys:
+            self._state.idempotency.pop(key, None)
+            self._state.idempotency_created_at.pop(key, None)
+        return len(expired_keys)
 
 
 class InMemoryOutboxRepository(OutboxRepository):
@@ -170,6 +184,26 @@ class InMemoryOutboxRepository(OutboxRepository):
         ]
         return copy.deepcopy(pending[:limit])
 
+    async def list_failed(self, limit: int = 100) -> List[OutboxMessage]:
+        failed = [
+            m
+            for m in self._state.outbox.values()
+            if m.status == OutboxStatus.FAILED
+        ]
+        return copy.deepcopy(failed[:limit])
+
     async def update(self, message: OutboxMessage) -> None:
         if message.id in self._state.outbox:
             self._state.outbox[message.id] = copy.deepcopy(message)
+
+    async def delete_processed_older_than(self, cutoff: datetime) -> int:
+        expired_ids = [
+            msg_id
+            for msg_id, msg in self._state.outbox.items()
+            if msg.status == OutboxStatus.PROCESSED
+            and msg.processed_at is not None
+            and msg.processed_at < cutoff
+        ]
+        for msg_id in expired_ids:
+            self._state.outbox.pop(msg_id, None)
+        return len(expired_ids)

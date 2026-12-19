@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from src.web.dependencies import (
     get_db_engine,
     get_plagiarism_http_client,
+    get_redis_client,
     get_verification_http_client,
 )
 
@@ -25,5 +26,6 @@ async def lifespan_app(app: FastAPI):
     yield
     await get_verification_http_client().aclose()
     await get_plagiarism_http_client().aclose()
+    await get_redis_client().aclose()
     await get_db_engine().dispose()
     logger.debug("Lifespan (app) shutdown")

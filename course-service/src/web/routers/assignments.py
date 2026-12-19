@@ -16,7 +16,10 @@ from src.application.use_cases import (
 from src.web.dependencies import (
     Role,
     TokenPayload,
+    get_assignment_use_case,
     get_current_user,
+    get_delete_assignment_use_case,
+    get_update_assignment_use_case,
     require_roles,
     use_case_factory,
 )
@@ -98,7 +101,7 @@ async def create_assignment(
 async def get_assignment(
     id: UUID,
     user: TokenPayload = Depends(get_current_user),
-    use_case: GetAssignmentUseCase = Depends(use_case_factory(GetAssignmentUseCase)),
+    use_case: GetAssignmentUseCase = Depends(get_assignment_use_case),
 ) -> Union[Assignment, ErrorResponse]:
     assignment = await use_case.execute(id)
     return Assignment.model_validate(assignment)
@@ -120,9 +123,7 @@ async def update_assignment(
     id: UUID,
     body: AssignmentUpdate,
     user: TokenPayload = Depends(require_roles(Role.ADMIN, Role.TEACHER)),
-    use_case: UpdateAssignmentUseCase = Depends(
-        use_case_factory(UpdateAssignmentUseCase)
-    ),
+    use_case: UpdateAssignmentUseCase = Depends(get_update_assignment_use_case),
 ) -> Union[Assignment, ErrorResponse]:
     assignment = await use_case.execute(
         UpdateAssignmentCommand(
@@ -155,9 +156,7 @@ async def update_assignment(
 async def delete_assignment(
     id: UUID,
     user: TokenPayload = Depends(require_roles(Role.ADMIN, Role.TEACHER)),
-    use_case: DeleteAssignmentUseCase = Depends(
-        use_case_factory(DeleteAssignmentUseCase)
-    ),
+    use_case: DeleteAssignmentUseCase = Depends(get_delete_assignment_use_case),
 ) -> Response:
     await use_case.execute(id)
     return Response(status_code=200)

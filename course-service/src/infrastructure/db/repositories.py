@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Any, List, Optional, Tuple
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -484,6 +484,13 @@ class SqlAlchemyIdempotencyRepository(IdempotencyRepository):
         except IntegrityError as exc:
             raise ConflictError(f"Idempotency key {key} conflict") from exc
 
+    async def delete_older_than(self, cutoff: datetime) -> int:
+        stmt = delete(IdempotencyKeyModel).where(
+            IdempotencyKeyModel.created_at < cutoff
+        )
+        result = await self._session.execute(stmt)
+        return int(getattr(result, "rowcount", 0) or 0)
+
 
 class SqlAlchemyOutboxRepository(OutboxRepository):
     """Асинхронный репозиторий сообщений Transactional Outbox на базе SQLAlchemy"""
@@ -515,6 +522,16 @@ class SqlAlchemyOutboxRepository(OutboxRepository):
         rows = (await self._session.scalars(stmt)).all()
         return [_outbox_to_entity(row) for row in rows]
 
+    async def list_failed(self, limit: int = 100) -> List[OutboxMessage]:
+        stmt = (
+            select(OutboxMessageModel)
+            .where(OutboxMessageModel.status == OutboxStatus.FAILED)
+            .order_by(OutboxMessageModel.created_at, OutboxMessageModel.id)
+            .limit(limit)
+        )
+        rows = (await self._session.scalars(stmt)).all()
+        return [_outbox_to_entity(row) for row in rows]
+
     async def update(self, message: OutboxMessage) -> None:
         stmt = select(OutboxMessageModel).where(OutboxMessageModel.id == message.id)
         model = await self._session.scalar(stmt)
@@ -524,3 +541,12 @@ class SqlAlchemyOutboxRepository(OutboxRepository):
         model.error = message.error
         model.processed_at = message.processed_at
         await self._session.flush()
+
+    async def delete_processed_older_than(self, cutoff: datetime) -> int:
+        stmt = delete(OutboxMessageModel).where(
+            OutboxMessageModel.status == OutboxStatus.PROCESSED,
+            OutboxMessageModel.processed_at.is_not(None),
+            OutboxMessageModel.processed_at < cutoff,
+        )
+        result = await self._session.execute(stmt)
+        return int(getattr(result, "rowcount", 0) or 0)

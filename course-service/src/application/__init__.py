@@ -1,9 +1,11 @@
 from src.application.interfaces import (
     AssignmentRepository,
+    CacheBackend,
     CourseRepository,
     IdempotencyRepository,
     OutboxRepository,
     PlagiarismGateway,
+    RateLimiter,
     ReviewRepository,
     SubmissionRepository,
     UnitOfWork,
@@ -12,10 +14,12 @@ from src.application.interfaces import (
 
 __all__ = [
     "AssignmentRepository",
+    "CacheBackend",
     "CourseRepository",
     "IdempotencyRepository",
     "OutboxRepository",
     "PlagiarismGateway",
+    "RateLimiter",
     "ReviewRepository",
     "SubmissionRepository",
     "UnitOfWork",

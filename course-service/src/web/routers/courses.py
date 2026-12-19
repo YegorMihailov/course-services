@@ -16,9 +16,13 @@ from src.application.use_cases import (
 from src.web.dependencies import (
     Role,
     TokenPayload,
+    get_course_use_case,
+    get_create_course_use_case,
     get_current_user,
+    get_delete_course_use_case,
+    get_list_courses_use_case,
+    get_update_course_use_case,
     require_roles,
-    use_case_factory,
 )
 from src.web.schemas import (
     Course,
@@ -42,7 +46,7 @@ async def get_courses(
     limit: int = Query(default=10, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     user: TokenPayload = Depends(get_current_user),
-    use_case: ListCoursesUseCase = Depends(use_case_factory(ListCoursesUseCase)),
+    use_case: ListCoursesUseCase = Depends(get_list_courses_use_case),
 ) -> Union[CourseList, ErrorResponse]:
     courses, total = await use_case.execute(
         ListCoursesQuery(limit=limit, offset=offset)
@@ -69,7 +73,7 @@ async def create_course(
     body: CourseCreate,
     idempotency_key: UUID = Header(..., alias="Idempotency-Key"),
     user: TokenPayload = Depends(require_roles(Role.ADMIN)),
-    use_case: CreateCourseUseCase = Depends(use_case_factory(CreateCourseUseCase)),
+    use_case: CreateCourseUseCase = Depends(get_create_course_use_case),
 ) -> Union[Course, ErrorResponse]:
     course = await use_case.execute(
         CreateCourseCommand(
@@ -95,7 +99,7 @@ async def create_course(
 async def get_course(
     id: UUID,
     user: TokenPayload = Depends(get_current_user),
-    use_case: GetCourseUseCase = Depends(use_case_factory(GetCourseUseCase)),
+    use_case: GetCourseUseCase = Depends(get_course_use_case),
 ) -> Union[Course, ErrorResponse]:
     course = await use_case.execute(id)
     return Course.model_validate(course)
@@ -117,7 +121,7 @@ async def update_course(
     id: UUID,
     body: CourseUpdate,
     user: TokenPayload = Depends(require_roles(Role.ADMIN, Role.TEACHER)),
-    use_case: UpdateCourseUseCase = Depends(use_case_factory(UpdateCourseUseCase)),
+    use_case: UpdateCourseUseCase = Depends(get_update_course_use_case),
 ) -> Union[Course, ErrorResponse]:
     course = await use_case.execute(
         UpdateCourseCommand(
@@ -145,7 +149,7 @@ async def update_course(
 async def delete_course(
     id: UUID,
     user: TokenPayload = Depends(require_roles(Role.ADMIN)),
-    use_case: DeleteCourseUseCase = Depends(use_case_factory(DeleteCourseUseCase)),
+    use_case: DeleteCourseUseCase = Depends(get_delete_course_use_case),
 ) -> Response:
     await use_case.execute(id)
     return Response(status_code=200)
