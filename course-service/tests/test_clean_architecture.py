@@ -26,6 +26,8 @@ from src.domain.entities import (
 from src.domain.exceptions import BusinessRuleError
 from src.infrastructure import InMemoryStore, InMemoryUnitOfWork
 
+pytestmark = pytest.mark.unit
+
 
 class FakeVerificationGateway:
     """Изолированная заглушка VerificationGateway для unit-тестов"""

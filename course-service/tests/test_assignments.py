@@ -1,5 +1,9 @@
 import uuid
 
+import pytest
+
+pytestmark = pytest.mark.integration
+
 
 def test_create_and_get_assignment(app_client, admin_headers, teacher_headers):
     course_res = app_client.post(

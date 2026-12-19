@@ -1,5 +1,9 @@
 import uuid
 
+import pytest
+
+pytestmark = pytest.mark.integration
+
 
 def test_get_courses_unauthorized(app_client):
     res = app_client.get("/api/v1/courses")

@@ -9,6 +9,7 @@ from src.core.external import (
 )
 
 
+@pytest.mark.integration
 def test_custom_request_id_preserved(app_client):
     custom_rid = str(uuid.uuid4())
     res = app_client.get("/service", headers={"X-Request-ID": custom_rid})
@@ -16,6 +17,7 @@ def test_custom_request_id_preserved(app_client):
     assert res.headers.get("X-Request-ID") == custom_rid
 
 
+@pytest.mark.integration
 def test_validation_error_format(app_client, admin_headers):
     res = app_client.post(
         "/api/v1/courses",
@@ -29,6 +31,7 @@ def test_validation_error_format(app_client, admin_headers):
     assert "request_id" in body
 
 
+@pytest.mark.unit
 @pytest.mark.asyncio
 async def test_external_service_concurrency_and_semaphore():
     semaphore = get_external_semaphore()

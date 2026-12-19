@@ -7,6 +7,8 @@ import pytest
 
 from src.core.config import get_settings
 
+pytestmark = pytest.mark.integration
+
 
 def _make_unsigned_jwt(payload: dict[str, str]) -> str:
     header = (

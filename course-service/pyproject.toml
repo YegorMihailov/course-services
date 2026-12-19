@@ -5,6 +5,7 @@ description = "Course service description"
 requires-python = ">=3.12"
 dependencies = [
     "alembic==1.20.0",
+    "asyncpg>=0.30.0",
     "celery[redis]>=5.4.0",
     "fastapi==0.141.1",
     "httpx>=0.28.1",
@@ -37,6 +38,7 @@ test = [
     "pytest==9.1.1",
     "pytest-asyncio==1.4.0",
     "pytest-cov==7.1.0",
+    "testcontainers[postgres,redis]>=4.9.0",
 ]
 
 [tool.pytest.ini_options]
@@ -44,6 +46,11 @@ minversion = "8.0"
 addopts = "-ra -q --cov=src --cov-report=term-missing"
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+    "unit: isolated fast unit tests without external dependencies",
+    "integration: integration tests with database, HTTP client or test client",
+    "system: end-to-end system tests covering full scenarios",
+]
 
 [tool.isort]
 profile = "black"

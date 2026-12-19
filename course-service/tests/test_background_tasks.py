@@ -58,6 +58,7 @@ class ToggleVerificationGateway:
         return {"status": "PROCESSING", "processed": True}
 
 
+@pytest.mark.unit
 @pytest.mark.asyncio
 async def test_check_submission_plagiarism_and_idempotency():
     store = InMemoryStore()
@@ -103,6 +104,7 @@ async def test_check_submission_plagiarism_and_idempotency():
     assert len(gateway.calls) == 1
 
 
+@pytest.mark.unit
 @pytest.mark.asyncio
 async def test_retry_failed_outbox_recovers_after_outage():
     store = InMemoryStore()
@@ -153,6 +155,7 @@ async def test_retry_failed_outbox_recovers_after_outage():
     assert store.state.submissions[submission.id].status == SubmissionStatus.PROCESSING
 
 
+@pytest.mark.integration
 @pytest.mark.asyncio
 async def test_cleanup_maintenance_removes_old_records_in_sqlalchemy():
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")

@@ -1,6 +1,9 @@
 import uuid
 
+import pytest
 
+
+@pytest.mark.system
 def test_submissions_full_lifecycle(
     app_client, admin_headers, teacher_headers, student_headers
 ):
@@ -119,6 +122,7 @@ def test_submissions_full_lifecycle(
     assert res_rev_patch.json()["rank"] == 10.0
 
 
+@pytest.mark.integration
 def test_submission_invalid_assignment(app_client, student_headers):
     res = app_client.post(
         "/api/v1/submissions/",

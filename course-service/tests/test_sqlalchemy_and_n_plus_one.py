@@ -22,6 +22,8 @@ from src.infrastructure.db import (
     SqlAlchemyUnitOfWork,
 )
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.mark.asyncio
 async def test_sqlalchemy_uow_rollback_on_error():

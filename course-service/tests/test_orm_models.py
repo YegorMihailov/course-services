@@ -19,6 +19,8 @@ from src.infrastructure.db import (
     SubmissionModel,
 )
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.mark.asyncio
 async def test_orm_schema_and_relationships_with_async_attrs():

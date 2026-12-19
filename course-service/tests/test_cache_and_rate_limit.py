@@ -35,6 +35,8 @@ from src.web.app import create_app
 from src.web.dependencies import get_rate_limiter
 from src.web.routers import service_router
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.mark.asyncio
 async def test_cache_aside_and_invalidation_for_courses():

@@ -2,6 +2,8 @@ import json
 import time
 import uuid
 
+import pytest
+
 from src.core.config import get_settings
 from src.web.dependencies import sign_webhook_payload
 
@@ -62,6 +64,7 @@ def _post_signed_webhook(app_client, payload: dict, *, timestamp: int | None = N
     )
 
 
+@pytest.mark.system
 def test_signed_webhook_updates_submission_and_deduplicates_replay(
     app_client, admin_headers, teacher_headers, student_headers
 ):
@@ -109,6 +112,7 @@ def test_signed_webhook_updates_submission_and_deduplicates_replay(
     assert rev_res.json()["status"] == "PASSED"
 
 
+@pytest.mark.integration
 def test_webhook_rejects_missing_invalid_or_expired_signature(app_client):
     payload = {
         "event_id": str(uuid.uuid4()),
@@ -138,6 +142,7 @@ def test_webhook_rejects_missing_invalid_or_expired_signature(app_client):
     assert res_expired.status_code == 401
 
 
+@pytest.mark.integration
 def test_webhook_returns_404_for_missing_submission(app_client):
     payload = {
         "event_id": str(uuid.uuid4()),

@@ -26,6 +26,7 @@ def _force_eager_celery(monkeypatch):
     monkeypatch.setattr(celery_app.conf, "task_eager_propagates", True)
 
 
+@pytest.mark.unit
 def test_celery_app_config_and_task_annotations():
     assert celery_app.conf.task_always_eager is True
     assert celery_app.conf.task_acks_late is True
@@ -60,6 +61,7 @@ def test_celery_app_config_and_task_annotations():
     assert cleanup_expired_records_task.default_retry_delay == 300
 
 
+@pytest.mark.unit
 def test_process_outbox_task_eager(monkeypatch):
     mock_runner = AsyncMock(return_value=4)
     monkeypatch.setattr(tasks_module, "_run_process_outbox", mock_runner)
@@ -70,6 +72,7 @@ def test_process_outbox_task_eager(monkeypatch):
     mock_runner.assert_awaited_once_with(10)
 
 
+@pytest.mark.unit
 def test_check_submission_plagiarism_task_eager_and_invalid_uuid(monkeypatch):
     submission_id = uuid4()
     mock_runner = AsyncMock(
@@ -86,6 +89,7 @@ def test_check_submission_plagiarism_task_eager_and_invalid_uuid(monkeypatch):
         check_submission_plagiarism_task.delay("not-a-valid-uuid")
 
 
+@pytest.mark.unit
 def test_retry_failed_outbox_task_eager(monkeypatch):
     mock_runner = AsyncMock(return_value=2)
     monkeypatch.setattr(tasks_module, "_run_retry_failed_outbox", mock_runner)
@@ -96,6 +100,7 @@ def test_retry_failed_outbox_task_eager(monkeypatch):
     mock_runner.assert_awaited_once_with(5)
 
 
+@pytest.mark.integration
 def test_cleanup_expired_records_task_eager_with_sqlite(
     monkeypatch, tmp_path: Path
 ):

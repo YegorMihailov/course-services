@@ -90,6 +90,7 @@ def fault_server_url():
         yield base_url
 
 
+@pytest.mark.integration
 @pytest.mark.asyncio
 async def test_client_handles_success_and_propagates_request_id(fault_server_url):
     policy = HttpClientPolicy(
@@ -108,6 +109,7 @@ async def test_client_handles_success_and_propagates_request_id(fault_server_url
         request_id_ctx.reset(token)
 
 
+@pytest.mark.integration
 @pytest.mark.asyncio
 async def test_client_retries_500_and_does_not_retry_400(fault_server_url):
     policy = HttpClientPolicy(
@@ -129,6 +131,7 @@ async def test_client_retries_500_and_does_not_retry_400(fault_server_url):
         assert client.circuit_breaker.state == CircuitBreakerState.CLOSED
 
 
+@pytest.mark.integration
 @pytest.mark.asyncio
 async def test_client_handles_delay_timeout(fault_server_url):
     policy = HttpClientPolicy(
@@ -145,6 +148,7 @@ async def test_client_handles_delay_timeout(fault_server_url):
         assert isinstance(exc.value.cause, httpx.TimeoutException)
 
 
+@pytest.mark.integration
 @pytest.mark.asyncio
 async def test_client_handles_broken_content_and_broken_stream(fault_server_url):
     policy = HttpClientPolicy(
@@ -170,6 +174,7 @@ async def test_client_handles_broken_content_and_broken_stream(fault_server_url)
         )
 
 
+@pytest.mark.system
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "query_params",
@@ -192,6 +197,7 @@ async def test_client_handles_external_process_crash(query_params):
                 await client.request("GET", "/", params=query_params)
 
 
+@pytest.mark.integration
 @pytest.mark.asyncio
 async def test_circuit_breaker_opens_and_recovers(fault_server_url):
     policy = HttpClientPolicy(
@@ -217,6 +223,7 @@ async def test_circuit_breaker_opens_and_recovers(fault_server_url):
         assert client.circuit_breaker.state == CircuitBreakerState.CLOSED
 
 
+@pytest.mark.integration
 @pytest.mark.asyncio
 async def test_bulkhead_limits_concurrent_requests(fault_server_url):
     policy = HttpClientPolicy(
@@ -237,6 +244,7 @@ async def test_bulkhead_limits_concurrent_requests(fault_server_url):
     assert elapsed >= 0.35
 
 
+@pytest.mark.unit
 @pytest.mark.asyncio
 async def test_acl_adapters_translate_responses_and_failures():
     def _handler(request: httpx.Request) -> httpx.Response:
