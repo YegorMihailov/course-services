@@ -142,3 +142,20 @@ class ErrorResponse(BaseSchemaModel):
     status: int
     path: str
     request_id: UUID
+
+
+# Webhooks
+
+class VerificationWebhookPayload(BaseSchemaModel):
+    event_id: UUID
+    submission_id: UUID
+    status: SubmissionStatus
+    artifacts_url: Optional[AnyUrl] = None
+    score: Optional[float] = Field(default=None, ge=0.0, le=10.0)
+    feedback: Optional[str] = None
+
+
+class WebhookAckResponse(BaseSchemaModel):
+    submission_id: UUID
+    status: SubmissionStatus
+    duplicate: bool = False

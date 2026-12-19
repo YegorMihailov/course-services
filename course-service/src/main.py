@@ -11,6 +11,7 @@ from src.web.routers import (
     courses_router,
     service_router,
     submissions_router,
+    webhooks_router,
 )
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,12 @@ if __name__ == "src.main":
     logging.config.dictConfig(log_config)
 
     settings = get_settings()
-    routers = (service_router, courses_router, assignments_router, submissions_router)
+    routers = (
+        service_router,
+        courses_router,
+        assignments_router,
+        submissions_router,
+        webhooks_router,
+    )
     app = create_app(settings, routers, lifespan=lifespan_app)
     logger.debug("Created app=%s with settings=%s", app, settings)

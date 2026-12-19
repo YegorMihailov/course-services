@@ -16,11 +16,38 @@ class AppSettings(BaseSettings):
 
 
 class ExternalServiceSettings(BaseSettings):
-    """Настройки внешнего сервиса"""
+    """Настройки внешнего сервиса проверки"""
 
     url: str = "http://127.0.0.1:8889"
+    connect_timeout: float = 1.0
     timeout: float = 3.0
     concurrency_limit: int = 5
+    max_retries: int = 3
+    retry_backoff_base: float = 0.2
+    retry_jitter: float = 0.1
+    circuit_breaker_threshold: int = 5
+    circuit_breaker_recovery_seconds: float = 30.0
+
+
+class PlagiarismServiceSettings(BaseSettings):
+    """Настройки внешнего сервиса проверки заимствований"""
+
+    url: str = "http://127.0.0.1:8890"
+    connect_timeout: float = 1.0
+    timeout: float = 5.0
+    concurrency_limit: int = 3
+    max_retries: int = 2
+    retry_backoff_base: float = 0.3
+    retry_jitter: float = 0.1
+    circuit_breaker_threshold: int = 3
+    circuit_breaker_recovery_seconds: float = 60.0
+
+
+class WebhookSettings(BaseSettings):
+    """Настройки безопасности входящих webhook-уведомлений"""
+
+    secret: str = "webhook-supersecret-hmac-key-for-course-service"
+    max_timestamp_skew_seconds: int = 300
 
 
 class SecuritySettings(BaseSettings):
@@ -41,6 +68,8 @@ class DatabaseSettings(BaseSettings):
 class Settings(BaseSettings):
     app: AppSettings = AppSettings()
     external: ExternalServiceSettings = ExternalServiceSettings()
+    plagiarism: PlagiarismServiceSettings = PlagiarismServiceSettings()
+    webhook: WebhookSettings = WebhookSettings()
     security: SecuritySettings = SecuritySettings()
     db: DatabaseSettings = DatabaseSettings()
 

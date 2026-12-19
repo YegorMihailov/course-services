@@ -1,6 +1,7 @@
 import asyncio
 import uuid
 from pathlib import Path
+from typing import Any
 
 import jwt
 import pytest
@@ -11,13 +12,23 @@ from sqlalchemy.pool import NullPool
 from src.core.config import get_settings
 from src.infrastructure.db import Base
 from src.web.app import create_app
-from src.web.dependencies import get_session_factory
+from src.web.dependencies import get_session_factory, get_verification_gateway
 from src.web.routers import (
     assignments_router,
     courses_router,
     service_router,
     submissions_router,
+    webhooks_router,
 )
+
+
+class _StubVerificationGateway:
+    """Быстрая заглушка шлюза проверки для стандартных API-тестов"""
+
+    async def verify_submission(
+        self, submission_id: uuid.UUID, repository_url: str
+    ) -> dict[str, Any]:
+        return {"status": "PROCESSING", "processed": True}
 
 
 async def _create_schema(db_url: str) -> None:
@@ -47,9 +58,18 @@ def app(settings, tmp_path: Path):
 
     fastapi_app = create_app(
         settings,
-        (service_router, courses_router, assignments_router, submissions_router),
+        (
+            service_router,
+            courses_router,
+            assignments_router,
+            submissions_router,
+            webhooks_router,
+        ),
     )
     fastapi_app.dependency_overrides[get_session_factory] = lambda: session_factory
+    fastapi_app.dependency_overrides[get_verification_gateway] = (
+        lambda: _StubVerificationGateway()
+    )
     yield fastapi_app
     asyncio.run(engine.dispose())
 

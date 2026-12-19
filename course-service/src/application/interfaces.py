@@ -170,3 +170,12 @@ class VerificationGateway(Protocol):
         self, submission_id: UUID, repository_url: str
     ) -> dict[str, Any]:
         """Отправляет решение во внешний сервис проверки"""
+
+
+class PlagiarismGateway(Protocol):
+    """Порт для взаимодействия с сервисом проверки заимствований"""
+
+    async def check_submission(
+        self, submission_id: UUID, repository_url: str
+    ) -> dict[str, Any]:
+        """Отправляет решение на проверку заимствований"""

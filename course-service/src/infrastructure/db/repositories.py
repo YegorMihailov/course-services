@@ -453,22 +453,30 @@ class SqlAlchemyIdempotencyRepository(IdempotencyRepository):
                 return None
             review_id = submission.review.id if submission.review is not None else None
             return _submission_to_entity(submission, review_id=review_id)
+        if record.entity_type == "webhook_event":
+            return record.entity_id
         return None
 
     async def save(self, key: str, value: Any) -> None:
         if isinstance(value, CourseEntity):
             entity_type = "course"
+            entity_id = value.id
         elif isinstance(value, AssignmentEntity):
             entity_type = "assignment"
+            entity_id = value.id
         elif isinstance(value, SubmissionEntity):
             entity_type = "submission"
+            entity_id = value.id
+        elif isinstance(value, UUID):
+            entity_type = "webhook_event"
+            entity_id = value
         else:
             raise BusinessRuleError("Unsupported idempotent entity type")
 
         record = IdempotencyKeyModel(
             key=key,
             entity_type=entity_type,
-            entity_id=value.id,
+            entity_id=entity_id,
         )
         self._session.add(record)
         try:

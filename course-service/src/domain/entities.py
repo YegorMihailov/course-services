@@ -142,6 +142,16 @@ class SubmissionEntity:
     def mark_failed(self) -> None:
         self.status = SubmissionStatus.FAILED
 
+    def complete_verification(
+        self,
+        *,
+        status: SubmissionStatus,
+        artifacts_url: Optional[str] = None,
+    ) -> None:
+        self.status = status
+        if artifacts_url is not None:
+            self.artifacts_url = artifacts_url
+
     def attach_review(self, review_id: UUID) -> None:
         if self.review_id is not None:
             raise BusinessRuleError(

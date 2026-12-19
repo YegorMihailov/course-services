@@ -16,6 +16,7 @@ from src.domain.exceptions import (
     DomainError,
     ForbiddenError,
     NotFoundError,
+    UnauthorizedError,
 )
 
 __all__ = [
@@ -34,4 +35,5 @@ __all__ = [
     "ReviewType",
     "SubmissionEntity",
     "SubmissionStatus",
+    "UnauthorizedError",
 ]

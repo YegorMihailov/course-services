@@ -21,3 +21,7 @@ class ForbiddenError(DomainError):
 
 class ConflictError(DomainError):
     """Конфликт версий или состояния ресурса"""
+
+
+class UnauthorizedError(DomainError):
+    """Ошибка проверки подлинности или подписи"""

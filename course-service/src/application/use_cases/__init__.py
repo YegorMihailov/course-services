@@ -32,6 +32,11 @@ from src.application.use_cases.submissions import (
     GetSubmissionArtifactsUseCase,
     GetSubmissionUseCase,
 )
+from src.application.use_cases.webhooks import (
+    HandleVerificationWebhookCommand,
+    HandleVerificationWebhookUseCase,
+    WebhookProcessResult,
+)
 
 __all__ = [
     "CreateAssignmentCommand",
@@ -49,6 +54,8 @@ __all__ = [
     "GetSubmissionArtifactsUseCase",
     "GetSubmissionReviewUseCase",
     "GetSubmissionUseCase",
+    "HandleVerificationWebhookCommand",
+    "HandleVerificationWebhookUseCase",
     "ListAssignmentsQuery",
     "ListAssignmentsUseCase",
     "ListCoursesQuery",
@@ -60,4 +67,5 @@ __all__ = [
     "UpdateCourseUseCase",
     "UpdateReviewCommand",
     "UpdateSubmissionReviewUseCase",
+    "WebhookProcessResult",
 ]

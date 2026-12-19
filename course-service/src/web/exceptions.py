@@ -9,6 +9,7 @@ from src.domain.exceptions import (
     DomainError,
     ForbiddenError,
     NotFoundError,
+    UnauthorizedError,
 )
 from src.web.middleware import request_id_ctx
 
@@ -17,6 +18,7 @@ _DOMAIN_STATUS_MAP: dict[type[DomainError], int] = {
     BusinessRuleError: 400,
     ForbiddenError: 403,
     ConflictError: 409,
+    UnauthorizedError: 401,
 }
 
 
